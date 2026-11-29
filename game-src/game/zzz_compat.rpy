@@ -10,3 +10,48 @@
 
 init -1000 python:
     config.search_prefixes = [ "", "images/" ]
+
+
+# -----------------------------------------------------------------------------
+# Runtime safety nets.  The repack this iOS build is made from has a handful of
+# dangling asset references (the 汉化组 converted images to .webp and dropped a
+# few files).  A missing image or movie must not take the whole app down, so
+# both paths fall back to something harmless and record the filename.
+# -----------------------------------------------------------------------------
+
+init -80 python:
+
+    _zzz_prev_missing_image = config.missing_image_callback
+
+    def _zzz_missing_image(filename):
+        if _zzz_prev_missing_image is not None:
+            try:
+                rv = _zzz_prev_missing_image(filename)
+            except Exception:
+                rv = None
+            if rv is not None:
+                return rv
+        try:
+            seen = list(persistent.zzz_missing_images or [])
+            if filename not in seen and len(seen) < 200:
+                seen.append(filename)
+                persistent.zzz_missing_images = seen
+        except Exception:
+            pass
+        return Text(u"missing image:\n" + filename, size=32, color="#ff4040")
+
+    config.missing_image_callback = _zzz_missing_image
+
+    _zzz_orig_movie_cutscene = renpy.movie_cutscene
+
+    def _zzz_movie_cutscene(*args, **kwargs):
+        try:
+            return _zzz_orig_movie_cutscene(*args, **kwargs)
+        except Exception as e:
+            try:
+                persistent.zzz_movie_error = "%s: %s" % (type(e).__name__, e)
+            except Exception:
+                pass
+            return True
+
+    renpy.movie_cutscene = _zzz_movie_cutscene

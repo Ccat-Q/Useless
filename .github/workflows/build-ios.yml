@@ -89,8 +89,9 @@ jobs:
           python3 - <<'EOF'
           import glob
           n = len(glob.glob('project/game/**/*.rpyc', recursive=True))
-          print('compiled rpyc:', n)
-          assert n > 1000, n
+          r = len(glob.glob('project/game/**/*.rpy', recursive=True))
+          print('compiled rpyc:', n, 'sources:', r)
+          assert n >= r, (n, r)
           EOF
 
       - name: Warm the caches (bytecode / screens / analysis)
