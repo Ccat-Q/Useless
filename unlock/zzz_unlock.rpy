@@ -953,7 +953,8 @@ init -10 python:
 
     # 汇总：幂等。注意 Ren'Py 8.x 的 after_load_callbacks 会把异常向上抛并中断读档，
     # 所以这里吞掉所有异常，只把错误记到 persistent.zzz_unlock_error 供排查。
-    def _unlock_all():
+    def _unlock_fast():
+        """Cheap part: a few thousand persistent writes, runs during init."""
         if not getattr(persistent, "zzz_unlock_enabled", True):
             return
         try:
@@ -966,7 +967,6 @@ init -10 python:
             _unlock_about()
             _unlock_currency()
             _unlock_scores()
-            _unlock_all_seen_images()
             persistent.zzz_unlock_stamp = ZZZ_UNLOCK_VERSION
             persistent.zzz_unlock_error = ""
         except Exception as e:
@@ -974,6 +974,33 @@ init -10 python:
                 persistent.zzz_unlock_error = "%s: %s" % (type(e).__name__, e)
             except Exception:
                 pass
+
+    def _unlock_heavy():
+        """The 10k-image seen sweep. Kept out of init: iOS kills apps whose
+        launch blocks the main thread for more than ~10 s (0x8BADF00D)."""
+        if not getattr(persistent, "zzz_unlock_enabled", True):
+            return 0
+        if getattr(persistent, "zzz_unlock_seen_done", False):
+            return 0
+        n = 0
+        try:
+            n = _unlock_all_seen_images()
+            persistent.zzz_unlock_seen_done = True
+        except Exception as e:
+            try:
+                persistent.zzz_unlock_error = "seen: %s: %s" % (type(e).__name__, e)
+            except Exception:
+                pass
+        try:
+            renpy.save_persistent()
+        except Exception:
+            pass
+        return n
+
+    _zzz_heavy_scheduled = [ False ]
+
+    def _unlock_all():
+        _unlock_fast()
         try:
             renpy.save_persistent()
         except Exception:
@@ -982,8 +1009,22 @@ init -10 python:
 
 init 999 python:
 
-    # 启动即执行一次：此时 persistent 已从磁盘载入（main.py: persistent.update() 早于 initcode）
-    _unlock_all()
+    # 启动即执行：此时 persistent 已从磁盘载入（main.py: persistent.update() 早于 initcode）。
+    # 只做廉价部分；1 万张图的 seen 兜底推迟到首帧之后，避免 iOS 启动看门狗。
+    _unlock_fast()
+
+    def _zzz_unlock_heavy_cb():
+        if _zzz_heavy_scheduled[0]:
+            return
+        _zzz_heavy_scheduled[0] = True
+        try:
+            config.periodic_callbacks.remove(_zzz_unlock_heavy_cb)
+        except Exception:
+            pass
+        _unlock_heavy()
+
+    if _zzz_unlock_heavy_cb not in config.periodic_callbacks:
+        config.periodic_callbacks.append(_zzz_unlock_heavy_cb)
 
     def _zzz_unlock_start_cb():
         _unlock_all()

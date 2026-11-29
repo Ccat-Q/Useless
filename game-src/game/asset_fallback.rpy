@@ -35,10 +35,20 @@ init -100 python:
         
         _asset_fallback_active = True
         try:
-            for cand in candidates.get(ext.lower(), []):
-                alt = base + cand
-                if renpy.loadable(alt):
-                    return alt
+            # Ren'Py 8 dropped the implicit "images/" search prefix that 7.x had,
+            # so try both the bare path and the images/-prefixed one.
+            search = [ext.lower()] + candidates.get(ext.lower(), [])
+            for cand in search:
+                for prefix in ("", "images/"):
+                    alt = prefix + base + cand
+                    if renpy.loadable(alt):
+                        return alt
+            # and the opposite direction: images/foo -> foo
+            if base.startswith("images/"):
+                for cand in search:
+                    alt = base[len("images/"):] + cand
+                    if renpy.loadable(alt):
+                        return alt
         finally:
             _asset_fallback_active = False
         

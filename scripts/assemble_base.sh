@@ -69,9 +69,15 @@ if [ -d "$(dirname "$GAME")/../unlock" ]; then
     :
 fi
 
-# Ren'Py writes no bytecode cache when the bundle is read-only; make sure we
-# do not ship a stale one either.
-rm -rf "$BASE/game/cache"
+# Keep game/cache: it carries the pre-built bytecode / screen / analysis caches
+# produced by the compile job.  Without them the engine recompiles every python
+# block at launch, which is exactly what trips the iOS launch watchdog
+# (0x8BADF00D, 10 s scene-update) on a game this size.
+if [ -d "$BASE/game/cache" ]; then
+    ls -la "$BASE/game/cache"
+else
+    echo "WARNING: game/cache is missing -> first launch would recompile everything" >&2
+fi
 
 echo "== base contents =="
 du -sh "$BASE"/* | sort -h

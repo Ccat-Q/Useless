@@ -53,8 +53,8 @@ define config.default_sfx_volume = 0.7
 define config.default_voice_volume = 1.0
 
 
-define config.developer = True
-define config.debug_image_cache = True
+define config.developer = False
+define config.debug_image_cache = False
 
 
 

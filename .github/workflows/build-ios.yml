@@ -93,12 +93,25 @@ jobs:
           assert n > 1000, n
           EOF
 
-      - name: Pack compiled scripts
+      - name: Warm the caches (bytecode / screens / analysis)
+        run: |
+          # A plain run saves game/cache/*.rpyb before the display is created, so
+          # we can stop as soon as the cache file appears.
+          export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          ( timeout 300 ./renpy-8.6.2-sdk/renpy.sh project run > warm.log 2>&1 ) || true
+          rm -rf project/game/saves
+          ls -la project/game/cache || true
+          sync
+          test -s project/game/cache/bytecode-312.rpyb
+          du -sh project/game/cache/*
+
+      - name: Pack compiled scripts + caches
         run: |
           cd project
-          tar czf ../rpyc.tar.gz $(find game -name '*.rpyc') $(find game -name '*.rpyb' || true)
+          tar czf ../rpyc.tar.gz $(find game -name '*.rpyc') game/cache/*.rpyb
           cd ..
           ls -lh rpyc.tar.gz
+          tar tzf rpyc.tar.gz | grep -c 'cache/' || true
           tar tzf rpyc.tar.gz | wc -l
 
       - uses: actions/upload-artifact@v4
