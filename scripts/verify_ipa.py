@@ -63,6 +63,7 @@ def main(path):
         # Without these the engine recompiles every python block at launch and
         # iOS kills the app (0x8BADF00D, 10 s scene-update watchdog).
         app + "base/game/cache/bytecode-312.rpyb",
+        app + "base/game/archive.rpa",
     ]
     for n in need:
         print(("  OK   " if n in names else "  MISS ") + n)

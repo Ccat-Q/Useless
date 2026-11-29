@@ -185,6 +185,17 @@ jobs:
           tar xzf rpyc.tar.gz -C project
           ls project/game/screens.rpyc project/game/zzz_unlock.rpyc
 
+      - name: Pack media into game/archive.rpa
+        run: |
+          # 30k loose files cost a stat() each in the startup file-index scan.
+          # Ren'Py's own distributions ship media in an .rpa; do the same, but
+          # keep video (webm/mp4) loose because playback wants a real file and
+          # keep the .rpyc / cache loose so scripts load straight from disk.
+          python3 scripts/pack_rpa.py project/game
+          ls -la project/game/archive.rpa
+          du -sh project/game
+          find project/game -maxdepth 1 -type f | wc -l
+
       - name: Assemble base/ and wire the Xcode project
         run: |
           chmod +x ios/scripts/build-ipa.sh
