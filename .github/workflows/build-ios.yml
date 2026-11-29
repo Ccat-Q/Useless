@@ -161,7 +161,7 @@ jobs:
       - name: Assemble base/ and wire the Xcode project
         run: |
           chmod +x ios/scripts/build-ipa.sh
-          ./scripts/assemble_base.sh renpy-8.6.2-sdk project/game base
+          bash ./scripts/assemble_base.sh renpy-8.6.2-sdk project/game base
           rm -rf ios/prototype/prebuilt
           cp -R renios_dl/renios/prototype/prebuilt ios/prototype/prebuilt
           rm -rf ios/prototype/base
@@ -172,7 +172,7 @@ jobs:
         env:
           SIGN_MODE: ${{ github.event.inputs.sign_mode || 'adhoc' }}
         run: |
-          ios/scripts/build-ipa.sh ios/prototype out/CampBuddy.ipa
+          bash ios/scripts/build-ipa.sh ios/prototype out/CampBuddy.ipa
           ls -lh out/
 
       - uses: actions/upload-artifact@v4
