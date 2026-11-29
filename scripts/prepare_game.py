@@ -100,11 +100,15 @@ def main():
     print("wrote %d files -> %s (skipped %d, collisions %d, %.1fs)"
           % (written, game, skipped, collisions, time.time() - t0))
 
-    # Sanity checks: engine version + a few expected entry points.
-    required = ["script.rpyc", "screens.rpyc", "options.rpyc", "crack_gallery.rpyc"]
+    # Sanity checks.  In --media-only mode the scripts are supplied by the
+    # script-compile job, so only the media directories must be present.
+    if args.media_only:
+        required = ["images", "Audio", "gui"]
+    else:
+        required = ["script.rpyc", "screens.rpyc", "options.rpyc", "crack_gallery.rpyc"]
     missing = [r for r in required if not os.path.exists(os.path.join(game, r))]
     if missing:
-        print("MISSING expected scripts: %s" % missing, file=sys.stderr)
+        print("MISSING expected entries: %s" % missing, file=sys.stderr)
         return 1
 
     return 0

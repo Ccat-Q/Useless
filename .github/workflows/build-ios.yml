@@ -54,6 +54,7 @@ jobs:
           gh release download "$GAME_RELEASE" --repo "$GITHUB_REPOSITORY" \
              --pattern 'apk.part*' --dir chunks
           cat chunks/apk.part* > game.apk
+          rm -rf chunks
           echo "$APK_SHA256  game.apk" | sha256sum -c -
           ls -lh game.apk
 
@@ -129,6 +130,7 @@ jobs:
           gh release download "$GAME_RELEASE" --repo "$GITHUB_REPOSITORY" \
              --pattern 'apk.part*' --dir chunks
           cat chunks/apk.part* > game.apk
+          rm -rf chunks
           echo "$APK_SHA256  game.apk" | shasum -a 256 -c -
           ls -lh game.apk
 
