@@ -1,0 +1,10 @@
+build/
+out/
+chunks/
+*.apk
+*.tar.gz
+*.ipa
+prebuilt/
+base/
+renios_dl/
+renpy-*-sdk/
