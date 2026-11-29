@@ -93,3 +93,14 @@ Thread 0 (main):
 
 未改：`tl/chinese` 保留；`tl/spanish`/`tl/portuguese` 移除（游戏语言菜单仍在，
 选择后会回落到英文原文），省下 30 MB 的 rpyc 反序列化时间与包体积。
+
+## v2 产物（含启动修复）
+
+- CI run `46275644732`（commit `36fddb8` / `53089e0` 之后），成功
+- Release `ios-ipa` → `CampBuddy.ipa`，**1,677,079,103 字节**，sha256
+  `c8351133fd27b5f3072cf762c05afac0d9b03393b883beee93c3aa0d5115ba96`
+- 包内新增：`base/game/cache/{bytecode-312,screens,py3analysis}.rpyb`（CI 日志：
+  “bytecode cache ready after ~5s”，bytecode-312.rpyb = 7.7 MB）
+- `verify_ipa.py` 断言项新增：`base/game/cache/bytecode-312.rpyb` 必须存在，
+  `base/game/tl/spanish` 必须不存在
+- rpyc 数量：530（= 源文件数，含 `tl/chinese` 与解锁补丁）
