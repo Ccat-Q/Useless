@@ -96,13 +96,26 @@ jobs:
 
       - name: Warm the caches (bytecode / screens / analysis)
         run: |
-          # A plain run saves game/cache/*.rpyb before the display is created, so
-          # we can stop as soon as the cache file appears.
+          # A plain run writes game/cache/*.rpyb before the display is created, so
+          # poll for the file and kill the run as soon as it exists.  (A headless
+          # run then blocks in renderer init, so it must be killed, not waited on.)
           export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-          ( timeout 300 ./renpy-8.6.2-sdk/renpy.sh project run > warm.log 2>&1 ) || true
+          set +e
+          ./renpy-8.6.2-sdk/renpy.sh project run > warm.log 2>&1 &
+          RUNPID=$!
+          for i in $(seq 1 72); do
+            if [ -s project/game/cache/bytecode-312.rpyb ]; then
+              echo "bytecode cache ready after ~$((i*5))s"
+              break
+            fi
+            sleep 5
+          done
+          kill -9 "$RUNPID" 2>/dev/null
+          wait "$RUNPID" 2>/dev/null
+          set -e
+          tail -8 warm.log || true
           rm -rf project/game/saves
           ls -la project/game/cache || true
-          sync
           test -s project/game/cache/bytecode-312.rpyb
           du -sh project/game/cache/*
 
