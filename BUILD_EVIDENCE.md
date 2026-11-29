@@ -49,3 +49,47 @@ Payload/CampBuddy.app/CampBuddy: Mach-O 64-bit executable arm64
 `python3 scripts/verify_ipa.py CampBuddy.ipa` 做静态审计：Payload 结构、Info.plist
 （`UIApplicationSceneManifest` 必须在）、Mach-O arm64 + `LC_BUILD_VERSION sdk 27.x`、
 `base/{renpy,lib/python3.12,game}` 齐全、无 `x-` 残留目录。
+
+## 真机首启崩溃与修复（iOS 27.0.1 / iPhone18,3，0x8BADF00D）
+
+首版 IPA 装机后启动被杀，崩溃报告关键行：
+
+```
+Exception Type: EXC_CRASH (SIGKILL)
+Termination Reason: 0x8BADF00D  (scene-update watchdog, 10.00 s)
+Thread 0 (main):
+  launcher_main → Py_RunMain → pymain_run_file → run_mod → PyEval_EvalCode
+    → builtin_compile → PyAST_obj2mod → obj2ast_expr (recursion)
+```
+
+根因三条，全部已修：
+
+1. **没有随包发布 bytecode 缓存**：Ren'Py 把每个 `python:` 块的字节码放在
+   `game/cache/bytecode-312.rpyb`。包内缺失时，启动必须把所有脚本块从源码重新
+   `compile()`（也就是崩溃栈里的 `builtin_compile`）。本机实测：同一份 base，
+   **无缓存 `Loading script` 74.8 s，有缓存 9.7 s**。
+   → 流水线新增 “Warm the caches”：启动一次游戏、等 `bytecode-312.rpyb` 出现后
+   SIGKILL，再把 `game/cache/*.rpyb` 一起打进包。
+
+2. **debug 配置**：APK 里 `config.developer = True` 且 `config.debug_image_cache = True`
+   （汉化组调试遗留）。前者开启 pyanalysis/控制台，后者禁用图像缓存回收。
+   → `options.rpy` 改为 `False`（init 3.5 s → 1.4 s）。
+
+3. **Ren'Py 8 的 breaking change**：`config.search_prefixes` 默认从 `["", "images/"]`
+   变为 `[""]`，于是 `image logo = "UI/logo.png"`（实际文件 `images/UI/logo.webp`）
+   解析失败，闪屏直接抛 `FileNotFoundError`。
+   → `game-src/game/zzz_compat.rpy` 恢复 7.x 默认，同时把 `asset_fallback` 改成
+   前缀感知（`""` 与 `images/` 双向 + 扩展名替换）。
+
+另外两处稳健性改动：
+- 解锁补丁拆分：`init` 只写少量 persistent（货币/画廊集合/路线），1 万张图的
+  `seen` 兜底改到首帧之后的 `config.periodic_callbacks`，不再占用启动窗口。
+- 补齐缺失资源的降级：`config.missing_image_callback` 返回占位 Text（并记录到
+  `persistent.zzz_missing_images`），`renpy.movie_cutscene` 包 try/except，
+  避免汉化包自带的 38 处死链（`CGs/*.jpg`、部分 `Audio/Voice/voices/*.ogg`）把游戏打断。
+
+启动耗时（本机 2 核 VPS，仅为相对参考）：修前 ~33 s → 修后 ~13 s
+（`Loading script` 9.7 s + init 1.4 s + interface 2.0 s），真机预计 3–5 s。
+
+未改：`tl/chinese` 保留；`tl/spanish`/`tl/portuguese` 移除（游戏语言菜单仍在，
+选择后会回落到英文原文），省下 30 MB 的 rpyc 反序列化时间与包体积。
