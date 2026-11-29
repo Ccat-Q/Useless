@@ -104,3 +104,18 @@ Thread 0 (main):
 - `verify_ipa.py` 断言项新增：`base/game/cache/bytecode-312.rpyb` 必须存在，
   `base/game/tl/spanish` 必须不存在
 - rpyc 数量：530（= 源文件数，含 `tl/chinese` 与解锁补丁）
+
+## v3：素材归档（继续压低启动 I/O，汉化完全保留）
+
+- CI run `46320416942`（commit `632ac46`），成功；Release `ios-ipa` →
+  `CampBuddy.ipa` **1,662,481,301 字节**
+- `scripts/pack_rpa.py` 把 `game/` 下 28,172 个散装素材打成 `game/archive.rpa`
+  （1.22 GB，RPA-3.0，index 在尾部，header 回填），散装文件从 3 万降到 ~1.4 千：
+  `packed 28172 files, 1219.8 MiB payload ... removed 28172 loose files`
+- 例外：`.webm/.mp4/.avi/.mkv` 保持散装（播放要真实文件路径）；`.rpyc` 与
+  `game/cache/*.rpyb` 也保持散装（脚本与缓存直接命中磁盘）
+- 本机对同一 payload 验证：主菜单正常；FROG 画廊 10 张 CG 全部带中文标题
+  （欢迎来到营地/合照/宿敌/兄弟法则/Aiden 的事故/日落守望/同眠/偷听/欺凌/群浴），
+  金币 9999 —— 汉化与全解锁均不受归档影响
+- 本机计时（2 核 VPS，波动较大）：散装 `Loading error handling` 1.5 s → 归档 0.9 s；
+  `Loading script` 仍为 10–14 s（纯 AST 反序列化，34 MB，中文翻译 11 MB 占其中一部分）
