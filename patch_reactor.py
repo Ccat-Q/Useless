@@ -105,6 +105,9 @@ patch_insns(0x2ACC558, ["nop"], "RsgSaveManager autosave skip periodic SaveInter
 # 2) OfferSchedulerDriver.EvaluationRoutine (every 15s) -> IAPManagerSO.ReconcilePurchaseFlow
 #    -> VoxelBusters BillingServices.GetTransactions (StoreKit poll). Disable; IAP is bypassed.
 ret_void (0x2C8CF10, "IAPManagerSO.ReconcilePurchaseFlow (15s StoreKit poll)")
+# 3) Leaderboard reporter submits a Game Center score on periodic market ticks (network).
+#    Disable to remove periodic Game Center network stalls.
+ret_void (0x2C7EB18, "GameServicesLeaderboardReporter.OnMarketTick (periodic GS submit)")
 
 open(BIN,"wb").write(data)
 print("written", BIN)
