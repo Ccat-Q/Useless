@@ -1,0 +1,48 @@
+name: build-reactor2-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zip unzip curl
+          python -m pip install --quiet keystone-engine
+
+      - name: Fetch base decrypted IPA
+        run: |
+          curl -fL --retry 3 -o base.ipa \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/reactor2-base/base.ipa"
+          ls -la base.ipa
+
+      - name: Patch IL2CPP binary (ads / IAP / autosave stutter)
+        run: |
+          rm -rf build && mkdir -p build
+          unzip -q base.ipa -d build
+          BIN="build/Payload/Reactor2.app/Frameworks/UnityFramework.framework/UnityFramework"
+          python patch_reactor.py "$BIN"
+
+      - name: Repackage IPA
+        run: |
+          cd build
+          zip -r -y -q "../Reactor2_1.1.16_NoAds_FreeIAP_NoStutter.ipa" Payload iTunesMetadata.plist
+          cd ..
+          ls -la Reactor2_1.1.16_NoAds_FreeIAP_NoStutter.ipa
+          sha256sum Reactor2_1.1.16_NoAds_FreeIAP_NoStutter.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reactor2_1.1.16_NoAds_FreeIAP_NoStutter
+          path: Reactor2_1.1.16_NoAds_FreeIAP_NoStutter.ipa
+          retention-days: 30
