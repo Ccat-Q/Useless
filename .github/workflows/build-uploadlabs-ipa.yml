@@ -1,0 +1,39 @@
+name: build-uploadlabs-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zip unzip curl zstd
+
+      - name: Fetch base decrypted IPA
+        run: |
+          curl -fL --retry 3 -o base.ipa \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/uploadlabs-base/base.ipa"
+          ls -la base.ipa
+
+      - name: Patch GDScript bytecode (ads / IAP)
+        run: |
+          python3 patch_uploadlabs.py base.ipa "Upload Labs_3.0.15_NoAds_FreeIAP.ipa"
+          ls -la "Upload Labs_3.0.15_NoAds_FreeIAP.ipa"
+          sha256sum "Upload Labs_3.0.15_NoAds_FreeIAP.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UploadLabs_3.0.15_NoAds_FreeIAP
+          path: Upload Labs_3.0.15_NoAds_FreeIAP.ipa
+          retention-days: 30
